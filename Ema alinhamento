@@ -1,0 +1,180 @@
+
+instrument {
+    name = "QMS EMA ALIGNMENT EXPANSION 5S",
+    short_name = "QMS EMA EXPANSION",
+    overlay = true,
+    icon = "indicators:Moving Average"
+}
+
+--------------------------------------------------
+-- CONFIGURACOES
+--------------------------------------------------
+
+periodo_rapida = input(9, "EMA rapida", input.integer, 1)
+
+periodo_media = input(21, "EMA media", input.integer, 1)
+
+periodo_lenta = input(50, "SMA lenta", input.integer, 1)
+
+periodo_expansao = input(3, "Periodo de expansao", input.integer, 1)
+
+distancia_minima = input(0.02, "Distancia minima (%)", input.double, 0.01)
+
+--------------------------------------------------
+-- CORES
+--------------------------------------------------
+
+input_group {
+    "Tendencia de alta",
+
+    cor_alta = input {
+        default = "#00C853",
+        type = input.color
+    }
+}
+
+input_group {
+    "Tendencia de baixa",
+
+    cor_baixa = input {
+        default = "#FF3030",
+        type = input.color
+    }
+}
+
+--------------------------------------------------
+-- MEDIAS
+--------------------------------------------------
+
+ema_rapida = ema(close, periodo_rapida)
+
+ema_media = ema(close, periodo_media)
+
+sma_lenta = sma(close, periodo_lenta)
+
+--------------------------------------------------
+-- ALINHAMENTO DE ALTA
+--------------------------------------------------
+
+alinhamento_alta =
+    ema_rapida > ema_media and
+    ema_media > sma_lenta
+
+--------------------------------------------------
+-- ALINHAMENTO DE BAIXA
+--------------------------------------------------
+
+alinhamento_baixa =
+    ema_rapida < ema_media and
+    ema_media < sma_lenta
+
+--------------------------------------------------
+-- INCLINACAO
+--------------------------------------------------
+
+inclinacao_alta =
+    ema_rapida > ema_rapida[1] and
+    ema_media > ema_media[1] and
+    sma_lenta > sma_lenta[1]
+
+inclinacao_baixa =
+    ema_rapida < ema_rapida[1] and
+    ema_media < ema_media[1] and
+    sma_lenta < sma_lenta[1]
+
+--------------------------------------------------
+-- DISTANCIA ENTRE AS MEDIAS
+--------------------------------------------------
+
+distancia_alta =
+    (ema_rapida - ema_media) / close * 100
+
+distancia_baixa =
+    (ema_media - ema_rapida) / close * 100
+
+distancia_lenta_alta =
+    (ema_media - sma_lenta) / close * 100
+
+distancia_lenta_baixa =
+    (sma_lenta - ema_media) / close * 100
+
+--------------------------------------------------
+-- EXPANSAO DAS MEDIAS
+--------------------------------------------------
+
+expansao_alta =
+    distancia_alta > distancia_alta[periodo_expansao] and
+    distancia_lenta_alta > distancia_lenta_alta[periodo_expansao]
+
+expansao_baixa =
+    distancia_baixa > distancia_baixa[periodo_expansao] and
+    distancia_lenta_baixa > distancia_lenta_baixa[periodo_expansao]
+
+--------------------------------------------------
+-- DISTANCIA MINIMA
+--------------------------------------------------
+
+espacamento_alta =
+    distancia_alta >= distancia_minima and
+    distancia_lenta_alta >= distancia_minima
+
+espacamento_baixa =
+    distancia_baixa >= distancia_minima and
+    distancia_lenta_baixa >= distancia_minima
+
+--------------------------------------------------
+-- CONDICOES FINAIS
+--------------------------------------------------
+
+tendencia_alta =
+    alinhamento_alta and
+    inclinacao_alta and
+    expansao_alta and
+    espacamento_alta
+
+tendencia_baixa =
+    alinhamento_baixa and
+    inclinacao_baixa and
+    expansao_baixa and
+    espacamento_baixa
+
+--------------------------------------------------
+-- EXIBICAO CONDICIONAL
+--------------------------------------------------
+
+linha_rapida =
+    (tendencia_alta or tendencia_baixa) and
+    ema_rapida or nil
+
+linha_media =
+    (tendencia_alta or tendencia_baixa) and
+    ema_media or nil
+
+linha_lenta =
+    (tendencia_alta or tendencia_baixa) and
+    sma_lenta or nil
+
+--------------------------------------------------
+-- PLOTAGEM
+--------------------------------------------------
+
+plot(
+    linha_rapida,
+    "EMA RAPIDA ALINHADA",
+    tendencia_alta and cor_alta or cor_baixa,
+    2
+)
+
+plot(
+    linha_media,
+    "EMA MEDIA ALINHADA",
+    tendencia_alta and cor_alta or cor_baixa,
+    2
+)
+
+plot(
+    linha_lenta,
+    "SMA LENTA ALINHADA",
+    tendencia_alta and cor_alta or cor_baixa,
+    2
+)
